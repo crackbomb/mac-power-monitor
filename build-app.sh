@@ -52,6 +52,9 @@ if (( universal )); then
 else
   install -m 755 "$slices[1]" "$executable"
 fi
+# A Release link can leave absolute source/object paths in the Mach-O
+# debug map. Strip them on this new executable before signing the bundle.
+xcrun strip -S -no_code_signature_warning "$executable"
 xcrun lipo "$executable" -verify_arch "${architectures[@]}"
 print "架构 $(xcrun lipo -archs "$executable")"
 swift scripts/generate-app-icon.swift "$scratch/AppIcon.iconset"
@@ -82,7 +85,7 @@ plutil -lint "$contents/Info.plist"
 chmod 755 "$candidate" "$contents" "$contents/MacOS" "$contents/Resources"
 chmod 644 "$contents/Info.plist" "$contents/Resources/AppIcon.icns"
 codesign --force --sign - --timestamp=none "$candidate"
-codesign --verify --deep --strict "$candidate"
+codesign --verify --deep --strict --all-architectures "$candidate"
 swiftc scripts/install-app.swift -o "$scratch/install-app"
 
 if [[ -n "$output" ]]; then
