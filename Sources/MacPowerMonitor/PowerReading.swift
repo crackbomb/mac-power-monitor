@@ -14,6 +14,12 @@ struct PowerReading {
         if snapshot.isCharging { return "正在充电" }
         return snapshot.isFullyCharged ? "已充满" : "已接电，未充电"
     }
+    func menuText(includeCharge: Bool) -> String {
+        let charge = "\(snapshot.chargePercent)%"
+        guard let watts else { return charge }
+        return Display.quantity(watts) + (includeCharge ? " · " + charge : "")
+    }
+
     var chargingText: String {
         guard external else { return "—" }
         if snapshot.isCharging { return Display.quantity(snapshot.chargingPowerWatts) }

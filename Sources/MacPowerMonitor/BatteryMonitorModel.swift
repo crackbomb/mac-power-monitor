@@ -13,6 +13,7 @@ final class BatteryMonitorModel {
     var screen = Screen.live
     private(set) var snapshot: BatterySnapshot?
     private(set) var sensorError: String?
+    private(set) var noInternalBattery = false
     private(set) var recordingError: String?
     private(set) var summary = HistorySummary()
     private(set) var ready = false
@@ -93,12 +94,14 @@ final class BatteryMonitorModel {
         reschedule()
     }
 
+    private var refreshPace: Int { noInternalBattery ? 30 : (visible ? 1 : 5) }
+
     private func reschedule() {
         ticker?.cancel()
         guard preparedOnce, !sleeping, !shuttingDown else { return }
-        let pace = visible ? 1 : 5
         ticker = Task { [weak self] in
             while !Task.isCancelled {
+                guard let pace = self?.refreshPace else { return }
                 self?.refresh()
                 do { try await Task.sleep(for: .seconds(pace), tolerance: .milliseconds(80)) }
                 catch { return }
@@ -130,16 +133,31 @@ final class BatteryMonitorModel {
                 }
                 await ingest(sample)
             } catch {
-                snapshot = nil
-                sensorError = error.localizedDescription
-                statusChanged?()
-                logIfNeeded("读取失败：\(error.localizedDescription)")
-                if recordingError != nil && Date() >= nextAttempt { await retrySaving() }
+                guard !sleeping, !shuttingDown else { return }
+                await handleReadFailure(error)
             }
         }
     }
 
+    func handleReadFailure(_ error: Error) async {
+        snapshot = nil
+        if let providerError = error as? BatterySnapshotProviderError,
+           case .batteryServiceUnavailable = providerError {
+            noInternalBattery = true
+        } else {
+            noInternalBattery = false
+        }
+        sensorError = error.localizedDescription
+        statusChanged?()
+        logIfNeeded("读取失败：\(error.localizedDescription)")
+        if recordingError != nil && Date() >= nextAttempt { await retrySaving() }
+    }
+
     func ingest(_ sample: BatterySnapshot) async {
+        if noInternalBattery {
+            noInternalBattery = false
+            reschedule()
+        }
         snapshot = sample
         lastSuccess = sample.capturedAt
         sensorError = nil

@@ -5,6 +5,30 @@ public struct BatterySnapshotProvider: Sendable {
     public init() {}
 
     public func readSnapshot(now: Date = .now) throws -> BatterySnapshot {
+        try readSnapshot(now: now, registry: readRegistry, fallback: SystemBattery.read,
+                         adapter: { SMCPowerReader().readAdapterInputPowerWatts() })
+    }
+
+    func readSnapshot(now: Date, registry: () throws -> [String: Any],
+                      fallback: () -> [String: Any]?, adapter: () -> Double?) throws -> BatterySnapshot {
+        let properties: [String: Any]
+        do {
+            var raw = try registry()
+            guard let percent = SystemBattery.percentage(current: RegistryValueReader.int(raw["CurrentCapacity"]),
+                                                         maximum: RegistryValueReader.int(raw["MaxCapacity"])),
+                  RegistryValueReader.bool(raw["ExternalConnected"]) != nil
+            else { throw BatterySnapshotProviderError.missingState }
+            raw["CurrentCapacity"] = percent
+            properties = raw
+        } catch {
+            guard let recovered = fallback() else { throw error }
+            properties = recovered
+        }
+        let input = RegistryValueReader.bool(properties["ExternalConnected"]) == true ? adapter() : nil
+        return BatterySnapshot(capturedAt: now, properties: properties, liveAdapterInputPowerWatts: input)
+    }
+
+    private func readRegistry() throws -> [String: Any] {
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
 
         guard service != 0 else {
@@ -26,19 +50,7 @@ public struct BatterySnapshotProvider: Sendable {
             throw BatterySnapshotProviderError.failedToReadProperties(result)
         }
 
-        guard let percent = RegistryValueReader.int(properties["CurrentCapacity"]),
-              (0...100).contains(percent), RegistryValueReader.bool(properties["ExternalConnected"]) != nil
-        else { throw BatterySnapshotProviderError.missingState }
-
-        let liveAdapterInputPowerWatts = RegistryValueReader.bool(properties["ExternalConnected"]) == true
-            ? SMCPowerReader().readAdapterInputPowerWatts()
-            : nil
-
-        return BatterySnapshot(
-            capturedAt: now,
-            properties: properties,
-            liveAdapterInputPowerWatts: liveAdapterInputPowerWatts
-        )
+        return properties
     }
 }
 

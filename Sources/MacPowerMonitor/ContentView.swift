@@ -14,7 +14,21 @@ struct ContentView: View {
                 Alerts(model: model).padding(.horizontal, 26).padding(.bottom, 12)
             }
             switch model.screen {
-            case .live: LiveView(model: model)
+            case .live:
+                if model.noInternalBattery {
+                    ContentUnavailableView {
+                        Label("未检测到内置电池", systemImage: "desktopcomputer")
+                    } description: {
+                        Text("实时功率需要 Mac 内置电池和相应的传感器。台式 Mac 可查看已有记录和导出数据。")
+                            .frame(maxWidth: 400)
+                    } actions: {
+                        Button("查看历史记录") { model.screen = .history }
+                        Button("重新检测") { model.refresh() }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    LiveView(model: model)
+                }
             case .history: ArchiveView(model: model)
             case .settings: SettingsView(model: model)
             }
@@ -95,7 +109,7 @@ struct ContentView: View {
         HStack(spacing: 9) {
             Button { showInfo.toggle() } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "laptopcomputer")
+                    Image(systemName: model.noInternalBattery ? "desktopcomputer" : "laptopcomputer")
                     Text(model.systemProfile.machineName)
                     if model.systemProfile.chipText != "—" { Text("·  " + model.systemProfile.chipText) }
                     Image(systemName: "info.circle")
@@ -120,8 +134,12 @@ struct ContentView: View {
                 Image(systemName: "internaldrive")
                 Text("已保存 \(model.summary.count.formatted()) 条")
                 Text("·")
-                Button("每 " + AppSettings.title(model.settings.interval) + " 记录") { model.screen = .settings }
-                    .buttonStyle(.plain).help("更改采样间隔")
+                if model.noInternalBattery {
+                    Text("已暂停采样")
+                } else {
+                    Button("每 " + AppSettings.title(model.settings.interval) + " 记录") { model.screen = .settings }
+                        .buttonStyle(.plain).help("更改采样间隔")
+                }
             } else {
                 Text("正在核对历史记录…")
             }

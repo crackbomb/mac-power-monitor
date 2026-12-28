@@ -116,7 +116,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
     private func updateStatus() {
         guard let button = statusItem?.button else { return }
         let value = model.reading
-        let symbol = model.recordingError == nil ? (value?.symbol ?? "bolt.slash") : "exclamationmark.triangle"
+        let fallbackIcon = model.noInternalBattery ? "desktopcomputer" : "bolt.slash"
+        let symbol = model.recordingError == nil ? (value?.symbol ?? fallbackIcon) : "exclamationmark.triangle"
         if menuSymbol != symbol {
             let config = NSImage.SymbolConfiguration(pointSize: 12, weight: .medium)
             let icon = NSImage(systemSymbolName: symbol, accessibilityDescription: value?.title ?? "等待读数")?
@@ -125,12 +126,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
             button.image = icon
             menuSymbol = symbol
         }
-        var text = " " + Display.quantity(value?.watts)
-        if model.settings.menuIncludesCharge, let percent = model.snapshot?.chargePercent {
-            text += " · \(percent)%"
-        }
+        let fallbackText = model.noInternalBattery ? "无内置电池" : "—"
+        let text = " " + (value?.menuText(includeCharge: model.settings.menuIncludesCharge) ?? fallbackText)
         if button.title != text { button.title = text }
-        let explanation = value.map { "\($0.title)\(text) · \($0.status) · \($0.source)" } ?? "正在等待读数"
+        let explanation = value.map { "\($0.title)\(text) · \($0.status) · \($0.source)" }
+            ?? model.sensorError ?? "正在等待读数"
         button.toolTip = model.recordingError ?? model.sensorError ?? explanation
         button.setAccessibilityValue(explanation)
     }

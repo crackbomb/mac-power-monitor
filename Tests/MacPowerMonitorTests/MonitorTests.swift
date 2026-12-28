@@ -147,3 +147,39 @@ extension MonitorTests {
         #expect(!single.contains(".") && !all.contains("."))
     }
 }
+
+extension MonitorTests {
+    @Test @MainActor func noInternalBatteryPreservesHistoryAndRecoversWhenAvailable() async throws {
+        let files = try Workspace()
+        defer { files.cleanup() }
+        let id = UUID().uuidString
+        let defaults = UserDefaults(suiteName: id)!
+        defer { defaults.removePersistentDomain(forName: id) }
+        let db = PowerHistoryStore(directory: files.dir)
+        _ = try await db.append([entry(20)])
+        let model = BatteryMonitorModel(settings: AppSettings(defaults: defaults), store: db)
+        await model.prepareHistory()
+        await model.handleReadFailure(BatterySnapshotProviderError.batteryServiceUnavailable)
+        #expect(model.noInternalBattery)
+        #expect(model.reading == nil)
+        #expect(model.ready && model.summary.count == 1)
+        #expect(model.recordingError == nil)
+        #expect(model.pendingCount == 0)
+        await model.ingest(sample(30))
+        await model.retrySaving()
+        #expect(!model.noInternalBattery)
+        #expect(model.sensorError == nil)
+        #expect(model.summary.count == 2)
+    }
+}
+
+extension MonitorTests {
+    @Test func menuUsesChargeInsteadOfInventingPowerWhenWattsAreUnavailable() {
+        let missing = PowerReading(sample(1, input: nil))
+        #expect(missing.menuText(includeCharge: false) == "78%")
+        #expect(missing.menuText(includeCharge: true) == "78%")
+        let zero = PowerReading(sample(2, input: 0))
+        #expect(zero.menuText(includeCharge: false) == "0.0 W")
+        #expect(zero.menuText(includeCharge: true) == "0.0 W · 78%")
+    }
+}

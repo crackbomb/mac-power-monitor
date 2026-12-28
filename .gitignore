@@ -66,6 +66,9 @@ checksums.json
 !/docs/previews/battery.png
 !/docs/previews/history.png
 !/docs/previews/menu.png
+!/docs/previews/icon.png
+!/docs/previews/settings.png
+!/docs/previews/no-battery.png
 *.jpg
 *.jpeg
 *.heic

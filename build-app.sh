@@ -2,16 +2,24 @@
 set -euo pipefail
 previous=""
 output=""
-if (( $# )); then
-  if [[ $# == 2 && $1 == --previous-backup && -d "$2" ]]; then
-    previous="${2:a}"
-  elif [[ $# == 2 && $1 == --output && "$2" == *.app && ! -e "$2" && ! -L "$2" && -d "${2:h}" ]]; then
-    output="${2:a}"
-  else
-    print -u2 "用法：./build-app.sh [--previous-backup 已备份的旧版应用路径 | --output 新应用路径.app]"
-    exit 2
-  fi
-fi
+universal=0
+function showUsage() {
+  print "用法：./build-app.sh [--universal] [--previous-backup 已备份的旧版应用路径 | --output 新应用路径.app]"
+}
+while (( $# )); do
+  case "$1" in
+    --universal) universal=1; shift ;;
+    --previous-backup)
+      [[ $# -ge 2 && -z "$output$previous" && -d "$2" ]] || { showUsage >&2; exit 2; }
+      previous="${2:a}"; shift 2 ;;
+    --output)
+      [[ $# -ge 2 && -z "$output$previous" && "$2" == *.app && ! -e "$2" && ! -L "$2" && -d "${2:h}" ]] ||
+        { showUsage >&2; exit 2; }
+      output="${2:a}"; shift 2 ;;
+    --help|-h) showUsage; exit 0 ;;
+    *) showUsage >&2; exit 2 ;;
+  esac
+done
 cd "$(dirname "$0")"
 source scripts/swift-environment.zsh
 
@@ -27,10 +35,25 @@ function ensureStopped() {
   fi
 }
 ensureStopped
-swift build "${swift_options[@]}" -c release --product "$name"
-bin="$(swift build "${swift_options[@]}" -c release --show-bin-path)"
 mkdir -p "$contents/MacOS" "$contents/Resources"
-install -m 755 "$bin/$name" "$contents/MacOS/$name"
+executable="$contents/MacOS/$name"
+architectures=("$(uname -m)")
+if (( universal )); then architectures=(arm64 x86_64); fi
+slices=()
+for cpu in "${architectures[@]}"; do
+  swift build "${swift_options[@]}" --arch "$cpu" -c release --product "$name"
+  bin="$(swift build "${swift_options[@]}" --arch "$cpu" -c release --show-bin-path)"
+  xcrun lipo "$bin/$name" -verify_arch "$cpu"
+  slices+=("$bin/$name")
+done
+if (( universal )); then
+  xcrun lipo -create "${slices[@]}" -output "$executable"
+  chmod 755 "$executable"
+else
+  install -m 755 "$slices[1]" "$executable"
+fi
+xcrun lipo "$executable" -verify_arch "${architectures[@]}"
+print "架构 $(xcrun lipo -archs "$executable")"
 swift scripts/generate-app-icon.swift "$scratch/AppIcon.iconset"
 iconutil -c icns "$scratch/AppIcon.iconset" -o "$contents/Resources/AppIcon.icns"
 cat > "$contents/Info.plist" <<'PLIST'
@@ -45,8 +68,8 @@ cat > "$contents/Info.plist" <<'PLIST'
   <key>CFBundleName</key><string>MacPowerMonitor</string>
   <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>2.0.1</string>
-  <key>CFBundleVersion</key><string>201</string>
+  <key>CFBundleShortVersionString</key><string>2.1.0</string>
+  <key>CFBundleVersion</key><string>210</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSHighResolutionCapable</key><true/>

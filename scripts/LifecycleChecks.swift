@@ -62,6 +62,23 @@ enum LifecycleChecks {
         try await wait(2000)
         try check(agent.window == nil && agent.statusItem?.button != nil, "menu-only launch")
         guard let button = agent.statusItem?.button else { throw StorageFailure("status item missing") }
+        if model.noInternalBattery {
+            try check(model.ready && model.snapshot == nil && model.summary.count == 0,
+                      "no samples invented on a Mac without a battery")
+            try check(button.title.contains("无内置电池"), "menu explains missing battery")
+            button.performClick(nil)
+            try await wait()
+            try check(agent.popover.isShown, "status panel opens without a battery")
+            agent.showWindow(.history)
+            try await wait()
+            try check(model.screen == .history && agent.window?.isVisible == true,
+                      "history works without a battery")
+            agent.showWindow(.settings)
+            try await wait()
+            try check(model.screen == .settings && model.recordingError == nil,
+                      "settings reachable without a battery")
+            return
+        }
         try check(model.ready && model.sensorError == nil && model.snapshot != nil, "native reading")
         print("source", model.reading?.source ?? "—", "has watts", model.reading?.watts != nil)
         try check(model.summary.count >= 1 && model.recordingError == nil, "initial sample in SQLite")
