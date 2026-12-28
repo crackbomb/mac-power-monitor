@@ -13,11 +13,44 @@
   简体中文 · <a href="README.en.md">English guide</a>
 </p>
 
+<p align="center">
+  <strong><a href="https://github.com/crackbomb/mac-power-monitor/releases/download/v2.1.0/MacPowerMonitor-2.1.0-universal.zip">↓ 下载 Mac 通用版 2.1.0（ZIP，约 2 MB）</a></strong><br>
+  <a href="#安装与更新">安装与更新</a> · <a href="https://github.com/crackbomb/mac-power-monitor/releases/tag/v2.1.0">发布说明</a><br>
+  无需编译。此版本未经 Apple 公证，首次启动可能被 macOS 拦截。
+</p>
+
 ![实时概览，显示适配器输入、电池电量、功率曲线和电池参数](docs/previews/overview.png)
 
 上图中，充电器与 Mac 协商的上限是 **67 W**，此刻实际输入 **28.5 W**，其中 **23.2 W** 正在给电池充电。充入功率已包含在输入读数里，两者不能相加。
 
 所有截图都由应用的原生界面配合固定的模拟数据生成。仓库不包含个人使用记录。
+
+## 安装与更新
+
+1. **下载** [MacPowerMonitor-2.1.0-universal.zip](https://github.com/crackbomb/mac-power-monitor/releases/download/v2.1.0/MacPowerMonitor-2.1.0-universal.zip)。Apple 芯片和 Intel Mac 用同一个包。在 Releases 页手动选择时，认准文件名里的 `universal.zip`。`Source code` 是给开发者的源码。
+2. **安装**。在访达中双击 ZIP 解压，把 `MacPowerMonitor.app` 拖到“应用程序”文件夹。如果浏览器已经解压，直接拖动应用即可。
+3. **启动**。在“应用程序”中双击“功率监视器”。点菜单栏里的功率或电量即可打开面板。关闭窗口后仍会采样，按 ⌘Q 完全退出。
+
+**首次打开遇到拦截时**，请先看清提示。此版本使用本地临时签名，未经 Apple 公证。若提示无法验证开发者或无法检查恶意软件，只有在确认来源可信、校验值一致并了解风险后，才考虑按照 [Apple 的说明](https://support.apple.com/zh-cn/102445)，在尝试启动后前往“系统设置 → 隐私与安全性”，找到该应用，选择“仍要打开”并确认。若提示已损坏、会损害电脑，或校验值不符，请停止安装。无需关闭系统安全保护。
+
+<details>
+<summary>核对下载文件的 SHA-256</summary>
+
+如果 ZIP 保存在默认的“下载”文件夹，可在终端运行以下命令。
+
+```sh
+shasum -a 256 ~/Downloads/MacPowerMonitor-2.1.0-universal.zip
+```
+
+输出开头应与下方的 64 位值一致。也可下载 [SHA-256 校验文件](https://github.com/crackbomb/mac-power-monitor/releases/download/v2.1.0/MacPowerMonitor-2.1.0-universal.zip.sha256)。
+
+```text
+358cca0f635635ab0ea961c4589e380556fc07425d763152d7794b76df5733c4
+```
+
+</details>
+
+**更新旧版**。先在旧版使用“文件 → 备份数据库”，再按 ⌘Q 退出。用新版替换原来的应用，打开后按 ⌘2 核对历史。记录单独保存在本机的[数据目录](#数据与隐私)，请保留该目录。
 
 ## 这台 Mac 能用吗？
 
@@ -29,9 +62,9 @@
 
 当前版本是 **macOS 原生应用**，界面为简体中文。没有 iPhone、iPad 或 Apple Watch 客户端。外置 UPS 的电量不会当作 Mac 的电量。
 
-## 从源码运行
+## 从源码运行（可选）
 
-本仓库提供源码。运行构建脚本需要 Git、Swift 6.3 或兼容工具链、macOS SDK，以及 Xcode 或 Command Line Tools。构建脚本会检查至少 **50 GiB 可用磁盘空间**，临时构建文件会在结束时清理。运行已构建的应用无需开发工具。
+使用上方 ZIP 的用户可跳过本节。自行编译需要 Git、Swift 6.3 或兼容工具链、macOS SDK，以及 Xcode 或 Command Line Tools。构建脚本会检查至少 **50 GiB 可用磁盘空间**，临时构建文件会在结束时清理。
 
 在终端执行以下命令。缺少开发工具时，先运行 `xcode-select --install`，安装后用 `swift --version` 检查版本。
 
@@ -58,7 +91,7 @@ lipo -archs dist/MacPowerMonitor.app/Contents/MacOS/MacPowerMonitor
 
 - 需要单独生成新包时，可用 `./build-app.sh --universal --output /tmp/MacPowerMonitor.app`。目标必须尚不存在，父目录需已存在。
 - 已有安装不会随源码自动更新。拉取更新后需重新构建。默认替换前会校验旧版并把它备份到 `~/Library/Application Support/MacPowerMonitor Backups/`。
-- 脚本使用本地临时签名。仓库当前没有经过 Apple 公证的预编译安装包。
+- 构建脚本会在签名前移除调试信息中的本机路径，并检查应用内所有架构的本地临时签名。
 
 </details>
 

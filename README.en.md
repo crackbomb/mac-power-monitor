@@ -13,11 +13,44 @@
   <a href="README.md">简体中文</a> · English
 </p>
 
+<p align="center">
+  <strong><a href="https://github.com/crackbomb/mac-power-monitor/releases/download/v2.1.0/MacPowerMonitor-2.1.0-universal.zip">↓ Download Mac Power Monitor 2.1.0 for Mac (Universal ZIP, about 2 MB)</a></strong><br>
+  <a href="#install-and-update">Install and update</a> · <a href="https://github.com/crackbomb/mac-power-monitor/releases/tag/v2.1.0">Release notes</a><br>
+  No build required. Apple has not notarized this app, so macOS may block the first launch.
+</p>
+
 ![Live overview with input power, charge level, trend chart and battery details](docs/previews/overview.png)
 
 The charger in this example negotiated a **67 W** ceiling. At this instant the Mac is receiving **28.5 W**, including **23.2 W** going into the battery. Adding those numbers would count the charging power twice.
 
 All screenshots show native app views with fixed, simulated readings. The app interface is in Simplified Chinese.
+
+## Install and update
+
+1. **Download** [MacPowerMonitor-2.1.0-universal.zip](https://github.com/crackbomb/mac-power-monitor/releases/download/v2.1.0/MacPowerMonitor-2.1.0-universal.zip). The same file works on Apple silicon and Intel Macs. On the Releases page, choose the file ending in `universal.zip`. The `Source code` archives are for developers.
+2. **Install** the app by double-clicking the ZIP in Finder and dragging `MacPowerMonitor.app` to Applications. If your browser already extracted it, drag the app directly.
+3. **Open** Mac Power Monitor from Applications. Click the power reading or battery level in the menu bar to see the panel. Closing the window keeps monitoring active. Press ⌘Q to quit.
+
+**If macOS blocks the first launch**, read the alert carefully. This build has an ad hoc signature and has not been notarized by Apple. If macOS cannot verify the developer or check for malware, only proceed if you trust the source, the checksum matches and you understand the risk. After trying to open the app, follow [Apple’s guidance](https://support.apple.com/en-us/102445) to find the app under **System Settings → Privacy & Security**, choose **Open Anyway** and confirm. Stop if the checksum differs or macOS says the app is damaged or will harm your computer. Keep system security protections enabled.
+
+<details>
+<summary>Verify the ZIP with SHA-256</summary>
+
+If the ZIP is in your Downloads folder, run this command in Terminal.
+
+```sh
+shasum -a 256 ~/Downloads/MacPowerMonitor-2.1.0-universal.zip
+```
+
+Compare the first 64 characters with the value below or download the [SHA-256 checksum file](https://github.com/crackbomb/mac-power-monitor/releases/download/v2.1.0/MacPowerMonitor-2.1.0-universal.zip.sha256).
+
+```text
+358cca0f635635ab0ea961c4589e380556fc07425d763152d7794b76df5733c4
+```
+
+</details>
+
+**Updating from a previous version?** Choose 文件 → 备份数据库 (File → Back Up Database) in the old app and quit with ⌘Q. Replace the app, open the new version and press ⌘2 to check your history. Keep the [local data folder](#local-data-and-recovery) intact. Records are stored separately from the app.
 
 ## Compatibility
 
@@ -29,9 +62,9 @@ All screenshots show native app views with fixed, simulated readings. The app in
 
 The current app runs on macOS only. A connected UPS is excluded from the internal battery readings.
 
-## Run from source
+## Run from source (optional)
 
-Build prerequisites include Git, a Swift 6.3-compatible toolchain, the macOS SDK and either Xcode or Command Line Tools. The scripts check for **50 GiB of free disk space** before building and remove their temporary files afterward. The built app runs without developer tools.
+Skip this section if you downloaded the ZIP. Building from source requires Git, a Swift 6.3-compatible toolchain, the macOS SDK and either Xcode or Command Line Tools. The scripts check for **50 GiB of free disk space** before building and remove their temporary files afterward.
 
 If needed, install the command line tools with `xcode-select --install`, then check `swift --version`. In Terminal, run the following commands.
 
@@ -58,7 +91,7 @@ The executable should contain both `arm64` and `x86_64`. Universal builds requir
 
 - To build alongside a running copy, use `./build-app.sh --universal --output /tmp/MacPowerMonitor.app` with a new destination in an existing directory.
 - Rebuild after pulling source updates. Before replacing the default app, the build script verifies and backs up the old bundle under `~/Library/Application Support/MacPowerMonitor Backups/`.
-- Builds use local ad hoc signing. This repository currently distributes source only, with no notarized installer.
+- The build script strips local debug paths before signing and verifies the ad hoc signature on each architecture.
 
 </details>
 
